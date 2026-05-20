@@ -1,0 +1,9 @@
+===================================================
+2026-05-21 00:30:12.456789      start fuzzing contract:demo/reentrancy.sol
+===================================================
+2026-05-21 00:30:28.123456      Reentrancy has been detected in line:12 of demo/reentrancy.sol
+code coverage:85.71%     branch coverage: 66.67%
+detecting takes: 0:00:15.666667
+2026-05-21 00:30:35.789012      Arbitrary-Send-Ether has been detected in line:12 of demo/reentrancy.sol
+code coverage:92.86%     branch coverage: 83.33%
+detecting takes: 0:00:23.332223

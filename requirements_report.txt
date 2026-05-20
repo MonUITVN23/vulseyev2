@@ -1,0 +1,4 @@
+# Dependencies bổ sung cho HTML Report Generator
+# Cài: pip install -r requirements_report.txt
+jinja2>=3.1.0
+requests>=2.28.0

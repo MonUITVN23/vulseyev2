@@ -26,5 +26,26 @@ timeout 600s python3 plug-in.py prepare $solidity_version
 
 python3 distance_cmp.py
 
+# ══════════════════════════════════════════════
+# HTML REPORT GENERATION — thêm bởi đồ án CTLA
+# ══════════════════════════════════════════════
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPORT_SCRIPT="$SCRIPT_DIR/../report_generator.py"
+REPORT_OUT="$SCRIPT_DIR/report.html"
+
+if [ -f "$REPORT_SCRIPT" ]; then
+    echo ""
+    echo "📄 Generating HTML report..."
+    python3 "$REPORT_SCRIPT" \
+        --output-dir "$SCRIPT_DIR" \
+        --contract "${1:-unknown}" \
+        --out "$REPORT_OUT" 2>&1
+
+    if [ -f "$REPORT_OUT" ]; then
+        echo "✓ HTML Report: $REPORT_OUT"
+        echo "  Open with: xdg-open $REPORT_OUT"
+    fi
+fi
+
 #. ./rm.sh $file_path
 . ./rm.sh

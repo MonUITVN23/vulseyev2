@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VULSEYE Report — {{ data.contract_path }}</title>
+<meta name="description" content="Security scan report for {{ data.contract_path }} by VULSEYE Smart Contract Fuzzer">
+<style>
+/* ─── Reset & Variables ─────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #0f1117;
+  --bg-secondary: #1a1d27;
+  --bg-card: #21242f;
+  --bg-card-hover: #282c3a;
+  --text-primary: #e8eaed;
+  --text-secondary: #9aa0b0;
+  --text-muted: #6b7280;
+  --border-color: #2d3140;
+  --accent-blue: #4f8ff7;
+  --accent-purple: #8b5cf6;
+  --sev-critical: #ef4444;
+  --sev-critical-bg: rgba(239,68,68,0.12);
+  --sev-high: #f59e0b;
+  --sev-high-bg: rgba(245,158,11,0.12);
+  --sev-medium: #eab308;
+  --sev-medium-bg: rgba(234,179,8,0.12);
+  --sev-low: #10b981;
+  --sev-low-bg: rgba(16,185,129,0.12);
+  --gradient-hero: linear-gradient(135deg, #1a1d27 0%, #0f1117 50%, #161929 100%);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.25);
+  --shadow-glow: 0 0 30px rgba(79,143,247,0.08);
+  --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body {
+  font-family: var(--font-main);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+.container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+/* ─── Header ────────────────────────────────────── */
+.report-header {
+  background: var(--gradient-hero);
+  border-bottom: 1px solid var(--border-color);
+  padding: 48px 0 40px;
+  position: relative;
+  overflow: hidden;
+}
+
+.report-header::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 30% 50%, rgba(79,143,247,0.06) 0%, transparent 60%),
+              radial-gradient(ellipse at 70% 20%, rgba(139,92,246,0.04) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.header-content { position: relative; z-index: 1; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.brand-icon {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(79,143,247,0.3);
+}
+
+.brand-text {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.header-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #fff 0%, #c7d2fe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.meta-icon { font-size: 16px; opacity: 0.7; }
+
+.meta-value { color: var(--text-primary); font-weight: 500; }
+
+.findings-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.findings-badge.has-findings {
+  background: var(--sev-critical-bg);
+  color: var(--sev-critical);
+  border: 1px solid rgba(239,68,68,0.25);
+}
+
+.findings-badge.no-findings {
+  background: var(--sev-low-bg);
+  color: var(--sev-low);
+  border: 1px solid rgba(16,185,129,0.25);
+}
+
+/* ─── Summary Cards ─────────────────────────────── */
+.section { padding: 40px 0; }
+.section-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-icon { font-size: 22px; }
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.summary-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  text-align: center;
+  transition: var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.summary-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+
+.summary-card.critical::before { background: var(--sev-critical); }
+.summary-card.high::before { background: var(--sev-high); }
+.summary-card.medium::before { background: var(--sev-medium); }
+.summary-card.low::before { background: var(--sev-low); }
+
+.card-count {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.summary-card.critical .card-count { color: var(--sev-critical); }
+.summary-card.high .card-count { color: var(--sev-high); }
+.summary-card.medium .card-count { color: var(--sev-medium); }
+.summary-card.low .card-count { color: var(--sev-low); }
+
+.card-label {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+}
+
+/* ─── Charts Section ────────────────────────────── */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  box-shadow: var(--shadow-card);
+}
+
+.chart-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+}
+
+.chart-container {
+  position: relative;
+  height: 280px;
+}
+
+.no-data-msg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+/* ─── Vuln Distribution Bar (CSS-only) ──────────── */
+.vuln-dist { margin-top: 8px; }
+
+.dist-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.dist-label {
+  min-width: 180px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.dist-bar-bg {
+  flex: 1;
+  height: 24px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+.dist-bar {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.8s ease;
+  min-width: 2px;
+}
+
+.dist-bar.critical { background: linear-gradient(90deg, var(--sev-critical), #f87171); }
+.dist-bar.high { background: linear-gradient(90deg, var(--sev-high), #fbbf24); }
+.dist-bar.medium { background: linear-gradient(90deg, var(--sev-medium), #facc15); }
+.dist-bar.low { background: linear-gradient(90deg, var(--sev-low), #34d399); }
+
+.dist-count {
+  min-width: 28px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ─── Findings Section ──────────────────────────── */
+.finding-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: var(--transition);
+}
+
+.finding-card:hover {
+  border-color: rgba(79,143,247,0.3);
+  box-shadow: var(--shadow-glow);
+}
+
+.finding-header {
+  padding: 16px 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  user-select: none;
+  transition: var(--transition);
+}
+
+.finding-header:hover { background: var(--bg-card-hover); }
+
+.sev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.sev-badge.critical { background: var(--sev-critical-bg); color: var(--sev-critical); border: 1px solid rgba(239,68,68,0.2); }
+.sev-badge.high { background: var(--sev-high-bg); color: var(--sev-high); border: 1px solid rgba(245,158,11,0.2); }
+.sev-badge.medium { background: var(--sev-medium-bg); color: var(--sev-medium); border: 1px solid rgba(234,179,8,0.2); }
+.sev-badge.low { background: var(--sev-low-bg); color: var(--sev-low); border: 1px solid rgba(16,185,129,0.2); }
+
+.finding-title {
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.finding-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.expand-icon {
+  font-size: 18px;
+  color: var(--text-muted);
+  transition: transform 0.3s ease;
+}
+
+.finding-card.open .expand-icon { transform: rotate(180deg); }
+
+.finding-body {
+  display: none;
+  padding: 0 20px 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.finding-card.open .finding-body { display: block; }
+
+.finding-desc {
+  padding: 16px;
+  background: rgba(79,143,247,0.05);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent-blue);
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.detail-item {
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.02);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.detail-value {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.fix-box {
+  padding: 16px;
+  background: rgba(16,185,129,0.06);
+  border: 1px solid rgba(16,185,129,0.15);
+  border-radius: var(--radius-sm);
+  margin-top: 16px;
+}
+
+.fix-box-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--sev-low);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fix-box-content {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ─── Coverage Progress Bars ────────────────────── */
+.coverage-row { display: flex; gap: 16px; margin: 16px 0; }
+.coverage-item { flex: 1; }
+.coverage-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.coverage-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+.coverage-val { font-size: 13px; font-weight: 700; color: var(--accent-blue); font-family: var(--font-mono); }
+.progress-bg { height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+.progress-fill.blue { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.progress-fill.purple { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+
+/* ─── AI Explanation Box ──────────────────────── */
+.ai-box {
+  padding: 16px;
+  background: linear-gradient(135deg, rgba(139,92,246,0.06), rgba(79,143,247,0.06));
+  border: 1px solid rgba(139,92,246,0.2);
+  border-radius: var(--radius-sm);
+  margin-top: 16px;
+}
+.ai-box-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--accent-purple);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+.ai-item { margin-bottom: 8px; }
+.ai-item:last-child { margin-bottom: 0; }
+.ai-label {
+  font-size: 11px; font-weight: 700; color: var(--accent-blue);
+  text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 2px;
+}
+.ai-text { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+
+/* ─── No Findings ───────────────────────────────── */
+.no-findings {
+  text-align: center;
+  padding: 60px 24px;
+  background: var(--bg-card);
+  border: 1px solid rgba(16,185,129,0.2);
+  border-radius: var(--radius-lg);
+}
+.no-findings-icon { font-size: 48px; margin-bottom: 16px; }
+.no-findings-title { font-size: 20px; font-weight: 600; color: var(--sev-low); margin-bottom: 8px; }
+.no-findings-text { font-size: 14px; color: var(--text-secondary); }
+
+/* ─── Scroll-to-top ─────────────────────────────── */
+.scroll-top {
+  position: fixed; bottom: 32px; right: 32px;
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  border: none; border-radius: 50%; cursor: pointer;
+  color: #fff; font-size: 20px;
+  box-shadow: 0 4px 16px rgba(79,143,247,0.4);
+  opacity: 0; transform: translateY(20px);
+  transition: var(--transition);
+  z-index: 100;
+}
+.scroll-top.visible { opacity: 1; transform: translateY(0); }
+.scroll-top:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(79,143,247,0.5); }
+
+/* ─── Fade-in Animation ─────────────────────────── */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in { animation: fadeUp 0.5s ease forwards; }
+.fade-in-d1 { animation-delay: 0.1s; opacity: 0; }
+.fade-in-d2 { animation-delay: 0.2s; opacity: 0; }
+.fade-in-d3 { animation-delay: 0.3s; opacity: 0; }
+.fade-in-d4 { animation-delay: 0.4s; opacity: 0; }
+
+/* ─── Footer ────────────────────────────────────── */
+.report-footer {
+  padding: 32px 0;
+  border-top: 1px solid var(--border-color);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.footer-brand {
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+
+/* ─── Print ─────────────────────────────────────── */
+@media print {
+  body { background: #fff; color: #1a1a1a; }
+  .report-header { background: #f8f9fa; }
+  .finding-body { display: block !important; }
+  .expand-icon, .scroll-top { display: none; }
+  .summary-card, .chart-card, .finding-card { break-inside: avoid; }
+  .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ─── Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .charts-grid { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .coverage-row { flex-direction: column; }
+  .header-meta { gap: 12px; }
+  .header-title { font-size: 22px; }
+  .summary-cards { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="report-header" id="report-header">
+  <div class="container header-content">
+    <div class="brand">
+      <div class="brand-icon">V</div>
+      <span class="brand-text">VULSEYE Security Report</span>
+    </div>
+    <h1 class="header-title" id="header-title">{{ data.contract_path }}</h1>
+    <div class="header-meta">
+      <div class="meta-item">
+        <span class="meta-icon">📅</span>
+        <span>Scan:</span>
+        <span class="meta-value">{{ data.scan_time }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-icon">⏱️</span>
+        <span>Duration:</span>
+        <span class="meta-value">{{ data.duration }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-icon">🧬</span>
+        <span>Generations:</span>
+        <span class="meta-value">{{ data.total_generations }}</span>
+      </div>
+      <div class="meta-item">
+        {% if data.findings %}
+        <span class="findings-badge has-findings">⚠ {{ data.findings|length }} lỗ hổng phát hiện</span>
+        {% else %}
+        <span class="findings-badge no-findings">✓ Không có lỗ hổng</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ SUMMARY CARDS ═══ -->
+<main>
+<section class="section" id="summary-section">
+  <div class="container">
+    <div class="section-title"><span class="section-icon">📊</span> Tổng quan mức độ nghiêm trọng</div>
+    <div class="summary-cards" id="summary-cards">
+      <div class="summary-card critical fade-in fade-in-d1">
+        <div class="card-count">{{ sev_counts.Critical }}</div>
+        <div class="card-label">Critical</div>
+      </div>
+      <div class="summary-card high fade-in fade-in-d2">
+        <div class="card-count">{{ sev_counts.High }}</div>
+        <div class="card-label">High</div>
+      </div>
+      <div class="summary-card medium fade-in fade-in-d3">
+        <div class="card-count">{{ sev_counts.Medium }}</div>
+        <div class="card-label">Medium</div>
+      </div>
+      <div class="summary-card low fade-in fade-in-d4">
+        <div class="card-count">{{ sev_counts.Low }}</div>
+        <div class="card-label">Low</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ CHARTS ═══ -->
+<section class="section" id="charts-section">
+  <div class="container">
+    <div class="section-title"><span class="section-icon">📈</span> Phân tích dữ liệu</div>
+    <div class="charts-grid">
+
+      <!-- Severity Donut -->
+      <div class="chart-card" id="severity-donut-card">
+        <div class="chart-title">Phân bố mức độ nghiêm trọng</div>
+        {% if data.findings %}
+        <div class="chart-container" style="height:220px; display:flex; align-items:center; justify-content:center;">
+          <canvas id="severityDonut" style="max-height:200px;"></canvas>
+        </div>
+        <div class="vuln-dist" style="margin-top:20px;">
+          {% for vtype, count in vuln_type_counts.items() %}
+          <div class="dist-row">
+            <span class="dist-label">{{ vtype }}</span>
+            <div class="dist-bar-bg">
+              <div class="dist-bar {{ severity_class[vtype] }}"
+                   style="width: {{ (count / max_vuln_count * 100) | round }}%"></div>
+            </div>
+            <span class="dist-count">{{ count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="no-data-msg">Không có lỗ hổng để hiển thị</div>
+        {% endif %}
+      </div>
+
+      <!-- Distance Chart -->
+      <div class="chart-card" id="distance-chart-card">
+        <div class="chart-title">Code & State Distance theo Generation</div>
+        {% if data.code_distances or data.state_distances %}
+        <div class="chart-container">
+          <canvas id="distanceChart"></canvas>
+        </div>
+        {% else %}
+        <div class="no-data-msg">Không có dữ liệu distance</div>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FINDINGS ═══ -->
+<section class="section" id="findings-section">
+  <div class="container">
+    <div class="section-title"><span class="section-icon">🔍</span> Chi tiết lỗ hổng</div>
+
+    {% for f in data.findings %}
+    <div class="finding-card" id="finding-{{ loop.index }}">
+      <div class="finding-header" onclick="toggleFinding({{ loop.index }})">
+        <span class="sev-badge {{ f.severity | lower }}">{{ f.severity }}</span>
+        <span class="finding-title">{{ f.vuln_type }}</span>
+        <span class="finding-meta">{{ f.swc_id }} · {{ f.location }}</span>
+        <span class="expand-icon">▼</span>
+      </div>
+      <div class="finding-body" id="body-{{ loop.index }}">
+        <div class="finding-desc">{{ f.description }}</div>
+        <div class="detail-grid">
+          <div class="detail-item">
+            <div class="detail-label">Contract</div>
+            <div class="detail-value">{{ f.function_name }}</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Vị trí</div>
+            <div class="detail-value">{{ f.location }}</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Thời gian phát hiện</div>
+            <div class="detail-value">{{ f.time_found }}</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Timestamp</div>
+            <div class="detail-value">{{ f.timestamp }}</div>
+          </div>
+        </div>
+        <div class="coverage-row">
+          <div class="coverage-item">
+            <div class="coverage-header">
+              <span class="coverage-label">Code Coverage</span>
+              <span class="coverage-val">{{ f.code_coverage }}%</span>
+            </div>
+            <div class="progress-bg"><div class="progress-fill blue" style="width:{{ f.code_coverage }}%"></div></div>
+          </div>
+          <div class="coverage-item">
+            <div class="coverage-header">
+              <span class="coverage-label">Branch Coverage</span>
+              <span class="coverage-val" style="color:var(--accent-purple)">{{ f.branch_coverage }}%</span>
+            </div>
+            <div class="progress-bg"><div class="progress-fill purple" style="width:{{ f.branch_coverage }}%"></div></div>
+          </div>
+        </div>
+        {% if llm_enrichments.get(loop.index0) %}
+        {% set ai = llm_enrichments[loop.index0] %}
+        <div class="ai-box">
+          <div class="ai-box-title">🤖 Phân tích AI</div>
+          {% if ai.cause %}
+          <div class="ai-item">
+            <div class="ai-label">Nguyên nhân</div>
+            <div class="ai-text">{{ ai.cause }}</div>
+          </div>
+          {% endif %}
+          {% if ai.attack %}
+          <div class="ai-item">
+            <div class="ai-label">Kịch bản tấn công</div>
+            <div class="ai-text">{{ ai.attack }}</div>
+          </div>
+          {% endif %}
+          {% if ai.fix %}
+          <div class="ai-item">
+            <div class="ai-label">Fix đề xuất</div>
+            <div class="ai-text">{{ ai.fix }}</div>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if fix_suggestions.get(f.vuln_type) %}
+        <div class="fix-box">
+          <div class="fix-box-title">💡 Gợi ý khắc phục</div>
+          <div class="fix-box-content">{{ fix_suggestions[f.vuln_type] }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="no-findings" id="no-findings">
+      <div class="no-findings-icon">✅</div>
+      <div class="no-findings-title">Không tìm thấy lỗ hổng nào</div>
+      <div class="no-findings-text">VULSEYE đã quét contract và không phát hiện lỗ hổng bảo mật.</div>
+    </div>
+    {% endfor %}
+
+  </div>
+</section>
+</main>
+
+<button class="scroll-top" id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- ═══ FOOTER ═══ -->
+<footer class="report-footer" id="report-footer">
+  <div class="container">
+    <p>Generated by <span class="footer-brand">VULSEYE</span> — Smart Contract Security Fuzzer</p>
+    <p style="margin-top:4px;">Report generated at {{ data.scan_time }}</p>
+  </div>
+</footer>
+
+<!-- ═══ SCRIPTS ═══ -->
+<script>
+// Chart.js (inline, self-contained)
+{{ chartjs_src }}
+</script>
+<script>
+// Toggle finding expand/collapse
+function toggleFinding(index) {
+  var card = document.getElementById('finding-' + index);
+  card.classList.toggle('open');
+}
+
+// Scroll-to-top visibility
+window.addEventListener('scroll', function() {
+  var btn = document.getElementById('scrollTop');
+  if (window.scrollY > 300) btn.classList.add('visible');
+  else btn.classList.remove('visible');
+});
+
+// Severity donut chart
+{% if data.findings %}
+(function() {
+  var ctx = document.getElementById('severityDonut');
+  if (!ctx || typeof Chart === 'undefined') return;
+  var counts = {{ sev_counts_json }};
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Critical', 'High', 'Medium', 'Low'],
+      datasets: [{
+        data: [counts.Critical, counts.High, counts.Medium, counts.Low],
+        backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#10b981'],
+        borderColor: '#21242f', borderWidth: 3, hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#9aa0b0', font: { size: 11 }, padding: 12, usePointStyle: true, pointStyle: 'circle' } }
+      }
+    }
+  });
+})();
+{% endif %}
+
+// Distance chart
+{% if data.code_distances or data.state_distances %}
+(function() {
+  var ctx = document.getElementById('distanceChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+
+  var chartData = {{ chart_data }};
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: chartData.labels,
+      datasets: [
+        {
+          label: 'Code Distance',
+          data: chartData.code,
+          borderColor: '#4f8ff7',
+          backgroundColor: 'rgba(79,143,247,0.08)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+        },
+        {
+          label: 'State Distance',
+          data: chartData.state,
+          borderColor: '#8b5cf6',
+          backgroundColor: 'rgba(139,92,246,0.08)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#9aa0b0', font: { size: 12 }, usePointStyle: true, pointStyle: 'circle' }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Generation', color: '#6b7280', font: { size: 12 } },
+          ticks: { color: '#6b7280', maxTicksLimit: 10 },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          title: { display: true, text: 'Distance', color: '#6b7280', font: { size: 12 } },
+          ticks: { color: '#6b7280' },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        }
+      }
+    }
+  });
+})();
+{% endif %}
+</script>
+
+</body>
+</html>

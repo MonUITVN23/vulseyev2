@@ -1,0 +1,1 @@
+main.sh: line 15: slither: command not found
